@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rambo Dino Runner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background-color: #f8f8f8;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        .game-container {
+            position: relative;
+            max-width: 800px;
+            margin: 20px auto;
+        }
+        .score-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: none;
+        }
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10;
+        }
+        .btn {
+            background: linear-gradient(45deg, #ff512f, #dd2476);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+        .title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #ff512f, #dd2476, #1e3c72);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        .instructions {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="score-display">Score: <span id="score">0</span></div>
+        <canvas id="game" width="800" height="300"></canvas>
+        
+        <div class="game-over">
+            <h2 class="text-3xl font-bold mb-4">Game Over!</h2>
+            <p class="text-xl mb-6">Your score: <span id="final-score">0</span></p>
+            <button class="btn" id="restart-btn">Play Again</button>
+        </div>
+        
+        <div class="start-screen">
+            <h1 class="title">Rambo Dino Runner</h1>
+            <button class="btn" id="start-btn">Start Game</button>
+            <p class="instructions">Press SPACE to jump over obstacles</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('game');
+            const ctx = canvas.getContext('2d');
+            const scoreDisplay = document.getElementById('score');
+            const finalScoreDisplay = document.getElementById('final-score');
+            const gameOverScreen = document.querySelector('.game-over');
+            const startScreen = document.querySelector('.start-screen');
+            const startBtn = document.getElementById('start-btn');
+            const restartBtn = document.getElementById('restart-btn');
+            
+            // Game variables
+            let gameSpeed = 5;
+            let score = 0;
+            let gameRunning = false;
+            let animationId;
+            
+            // Dino properties
+            const dino = {
+                x: 50,
+                y: 200,
+                width: 50,
+                height: 50,
+                jumping: false,
+                jumpVelocity: 0,
+                gravity: 0.5,
+                jumpPower: -12,
+                ground: 200
+            };
+            
+            // Obstacles
+            let obstacles = [];
+            const obstacleColors = [
+                '#ff512f', '#dd2476', '#1e3c72', '#2a5298', 
+                '#4b6cb7', '#00c6ff', '#f46b45', '#ee0979',
+                '#ff416c', '#ff4b2b', '#ff8a00', '#e52e71'
+            ];
+            
+            // Cloud properties
+            let clouds = [];
+            
+            // Event listeners
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !dino.jumping && gameRunning) {
+                    dino.jumping = true;
+                    dino.jumpVelocity = dino.jumpPower;
+                }
+                
+                if (e.code === 'Space' && !gameRunning) {
+                    startGame();
+                }
+            });
+            
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+            
+            function startGame() {
+                gameRunning = true;
+                score = 0;
+                gameSpeed = 5;
+                obstacles = [];
+                clouds = [];
+                dino.y = dino.ground;
+                dino.jumping = false;
+                startScreen.style.display = 'none';
+                gameOverScreen.style.display = 'none';
+                
+                if (animationId) {
+                    cancelAnimationFrame(animationId);
+                }
+                
+                gameLoop();
+            }
+            
+            function gameLoop() {
+                update();
+                draw();
+                
+                if (gameRunning) {
+                    animationId = requestAnimationFrame(gameLoop);
+                }
+            }
+            
+            function update() {
+                // Update dino
+                if (dino.jumping) {
+                    dino.y += dino.jumpVelocity;
+                    dino.jumpVelocity += dino.gravity;
+                    
+                    if (dino.y >= dino.ground) {
+                        dino.y = dino.ground;
+                        dino.jumping = false;
+                    }
+                }
+                
+                // Update obstacles
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    obstacles[i].x -= gameSpeed;
+                    
+                    // Check collision
+                    if (
+                        dino.x < obstacles[i].x + obstacles[i].width &&
+                        dino.x + dino.width > obstacles[i].x &&
+                        dino.y < obstacles[i].y + obstacles[i].height &&
+                        dino.y + dino.height > obstacles[i].y
+                    ) {
+                        gameOver();
+                        return;
+                    }
+                    
+                    // Remove off-screen obstacles
+                    if (obstacles[i].x + obstacles[i].width < 0) {
+                        obstacles.splice(i, 1);
+                        score++;
+                        scoreDisplay.textContent = score;
+                        
+                        // Increase speed every 10 points
+                        if (score % 10 === 0) {
+                            gameSpeed += 0.5;
+                        }
+                    }
+                }
+                
+                // Spawn new obstacles
+                if (Math.random() < 0.01) {
+                    spawnObstacle();
+                }
+                
+                // Update clouds
+                for (let i = clouds.length - 1; i >= 0; i--) {
+                    clouds[i].x -= gameSpeed / 2;
+                    
+                    if (clouds[i].x + clouds[i].width < 0) {
+                        clouds.splice(i, 1);
+                    }
+                }
+                
+                // Spawn new clouds
+                if (Math.random() < 0.005) {
+                    spawnCloud();
+                }
+            }
+            
+            function draw() {
+                // Clear canvas
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw ground
+                ctx.fillStyle = '#333';
+                ctx.fillRect(0, dino.ground + dino.height, canvas.width, 5);
+                
+                // Draw dino
+                ctx.fillStyle = '#555';
+                ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
+                
+                // Draw eyes when jumping
+                if (dino.jumping) {
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(dino.x + 10, dino.y + 10, 10, 10);
+                    ctx.fillRect(dino.x + 30, dino.y + 10, 10, 10);
+                }
+                
+                // Draw obstacles
+                obstacles.forEach(obstacle => {
+                    ctx.fillStyle = obstacle.color;
+                    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+                    
+                    // Add some details to obstacles
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.fillRect(obstacle.x + 5, obstacle.y + 5, obstacle.width - 10, 5);
+                });
+                
+                // Draw clouds
+                clouds.forEach(cloud => {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.beginPath();
+                    ctx.arc(cloud.x, cloud.y, cloud.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    ctx.arc(cloud.x + cloud.radius * 0.7, cloud.y - cloud.radius * 0.3, cloud.radius * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    ctx.arc(cloud.x - cloud.radius * 0.7, cloud.y - cloud.radius * 0.3, cloud.radius * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+            
+            function spawnObstacle() {
+                const height = 20 + Math.random() * 30;
+                const width = 20 + Math.random() * 30;
+                const color = obstacleColors[Math.floor(Math.random() * obstacleColors.length)];
+                
+                obstacles.push({
+                    x: canvas.width,
+                    y: dino.ground + dino.height - height,
+                    width: width,
+                    height: height,
+                    color: color
+                });
+            }
+            
+            function spawnCloud() {
+                clouds.push({
+                    x: canvas.width,
+                    y: 50 + Math.random() * 100,
+                    radius: 20 + Math.random() * 20
+                });
+            }
+            
+            function gameOver() {
+                gameRunning = false;
+                finalScoreDisplay.textContent = score;
+                gameOverScreen.style.display = 'block';
+                cancelAnimationFrame(animationId);
+            }
+        });
+    </script>
+</body>
+</html>
