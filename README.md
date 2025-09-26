@@ -1,0 +1,1 @@
+I create this dinosaurs game just in 5 minutes using AI That AI website name is deep hugging I give a promote to that AI website and explain how I need out put form that And the AI took 5 miniutes and give me this wonderful dinosaurs game here is the  HTML, CSS Javascript 
